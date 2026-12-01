@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>COS Platform C4 Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* layout concept: a workbook of four register tabs (Context / Container / two Component views),
+   styled like the COS spec's own Excel workbooks, each page a hand-ruled architecture diagram */
+:root{
+  --bg:#f3f4ef;
+  --surface:#ffffff;
+  --surface-2:#e8eae1;
+  --fg:#1c201a;
+  --muted:#5c6356;
+  --border:#cfd3c5;
+  --accent:#0d7a6e;
+  --accent-soft:#0d7a6e1a;
+  --accent-2:#b5631f;
+  --accent-2-soft:#b5631f1a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#13160f;
+    --surface:#1b1f17;
+    --surface-2:#242a1e;
+    --fg:#e8ebe1;
+    --muted:#9aa18e;
+    --border:#333a2b;
+    --accent:#4fcabb;
+    --accent-soft:#4fcabb22;
+    --accent-2:#e39a52;
+    --accent-2-soft:#e39a5222;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#13160f; --surface:#1b1f17; --surface-2:#242a1e; --fg:#e8ebe1; --muted:#9aa18e;
+  --border:#333a2b; --accent:#4fcabb; --accent-soft:#4fcabb22; --accent-2:#e39a52; --accent-2-soft:#e39a5222;
+  color-scheme: dark;
+}
+
+*{box-sizing:border-box;}
+img{max-width:100%}
+[hidden]{display:none!important}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:'Inter',system-ui,sans-serif;
+  font-size:14px;
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+  padding-block:28px 60px;
+}
+.wrap{max-width:1080px;margin:0 auto;}
+
+h1{
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  font-weight:700;
+  font-size:clamp(1.5rem,4vw,2.1rem);
+  letter-spacing:-0.01em;
+  margin:0 0 6px;
+}
+.kicker{
+  font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  font-size:11px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--accent);
+  margin:0 0 10px;
+}
+.dek{
+  color:var(--muted);
+  font-size:14.5px;
+  line-height:1.55;
+  max-width:62ch;
+  margin:0 0 24px;
+}
+
+nav.tabs{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:22px;
+  padding-bottom:0;
+}
+nav.tabs button{
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  font-weight:600;
+  font-size:13px;
+  background:none;
+  border:1px solid transparent;
+  border-bottom:none;
+  color:var(--muted);
+  padding:10px 14px 9px;
+  border-radius:8px 8px 0 0;
+  cursor:pointer;
+  position:relative;
+  top:1px;
+}
+nav.tabs button .n{
+  font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  color:var(--accent);
+  margin-right:7px;
+}
+nav.tabs button[aria-selected="true"]{
+  color:var(--fg);
+  background:var(--surface);
+  border-color:var(--border);
+}
+nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+
+.legend{
+  display:flex;
+  flex-wrap:wrap;
+  gap:16px 22px;
+  font-size:11.5px;
+  color:var(--muted);
+  margin-bottom:20px;
+  padding:10px 14px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:10px;
+}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.legend svg{width:30px;height:12px;flex:none;}
+.legend .sw{stroke:var(--fg);stroke-width:2;fill:none;}
+.legend .sw.dashed{stroke:var(--muted);stroke-dasharray:4 3;}
+.legend .sw.loop{stroke:var(--accent-2);stroke-width:2.5;}
+.legend .sw.bound{stroke:var(--accent);stroke-dasharray:5 3;}
+
+section.panel{display:block;}
+section.panel[hidden]{display:none;}
+
+.figure-head{margin-bottom:10px;}
+.figure-head h2{
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  font-size:17px;
+  margin:0 0 4px;
+}
+.figure-head p{
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.5;
+  margin:0;
+  max-width:70ch;
+}
+
+.diagram-scroll{
+  overflow-x:auto;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:12px;
+  padding:14px;
+  margin-bottom:14px;
+}
+.diagram-scroll svg{
+  display:block;
+  width:100%;
+  min-width:680px;
+  height:auto;
+  margin:0 auto;
+}
+
+figcaption.note{
+  font-size:12.5px;
+  line-height:1.6;
+  color:var(--muted);
+  background:var(--surface-2);
+  border-radius:10px;
+  padding:10px 14px;
+  margin:0 0 10px;
+}
+figcaption.note strong{color:var(--fg);}
+
+.facts{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:10px;
+  margin-top:16px;
+}
+.facts .card{
+  border:1px solid var(--border);
+  background:var(--surface);
+  border-radius:10px;
+  padding:11px 13px;
+}
+.facts .card .t{
+  font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  font-size:11.5px;
+  color:var(--accent);
+  margin:0 0 4px;
+}
+.facts .card .d{font-size:12px;color:var(--muted);line-height:1.5;}
+
+/* --- svg node/edge classes --- */
+svg text{font-family:'Inter',system-ui,sans-serif;}
+.node rect{fill:var(--surface);stroke:var(--fg);stroke-width:1.4;}
+.node-accent rect{fill:var(--surface);stroke:var(--accent);stroke-width:2.2;}
+.node-ext rect{fill:var(--surface-2);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 4;}
+.node-actor rect{fill:var(--surface-2);stroke:var(--fg);stroke-width:1.4;}
+.boundary rect{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:7 5;}
+.boundary text{fill:var(--accent);}
+.title{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:600;font-size:14px;fill:var(--fg);}
+.sub{font-size:10.5px;fill:var(--muted);}
+.tag{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:9.5px;fill:var(--accent);letter-spacing:.02em;}
+.tag-ext{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:9.5px;fill:var(--muted);letter-spacing:.02em;}
+.edge{stroke:var(--fg);stroke-width:1.5;fill:none;}
+.edge-dashed{stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 4;fill:none;}
+.edge-loop{stroke:var(--accent-2);stroke-width:2.2;fill:none;}
+.elabel{font-size:10.6px;fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round;}
+.elabel-loop{font-size:10.6px;fill:var(--accent-2);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:5px;stroke-linejoin:round;}
+</style>
+</head>
+<body>
+
+<!-- shared markers, referenced by every diagram below -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <marker id="arrow-fg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 Z" style="fill:var(--fg)"/>
+  </marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 Z" style="fill:var(--muted)"/>
+  </marker>
+  <marker id="arrow-loop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 Z" style="fill:var(--accent-2)"/>
+  </marker>
+</defs>
+</svg>
+
+<div class="wrap">
+  <p class="kicker">C4 model &middot; reverse-engineered from source</p>
+  <h1>Credit Origination Showcase — architecture</h1>
+  <p class="dek">Four views of the <code>cos-platform</code> Gradle multi-module build: who calls it, what ships inside it, and how the two Spring Boot services actually work internally. Built from the code, not the spec workbooks.</p>
+
+  <nav class="tabs" role="tablist" aria-label="C4 levels">
+    <button role="tab" id="tab-context" aria-controls="panel-context" data-target="context"><span class="n">C1</span>Context</button>
+    <button role="tab" id="tab-container" aria-controls="panel-container" data-target="container"><span class="n">C2</span>Container</button>
+    <button role="tab" id="tab-orchestration" aria-controls="panel-orchestration" data-target="orchestration"><span class="n">C3</span>Component — orchestration</button>
+    <button role="tab" id="tab-decision" aria-controls="panel-decision" data-target="decision"><span class="n">C3</span>Component — decision service</button>
+  </nav>
+
+  <div class="legend">
+    <span><svg viewBox="0 0 30 12"><line class="sw" x1="1" y1="6" x2="29" y2="6"/></svg> synchronous call (request/response)</span>
+    <span><svg viewBox="0 0 30 12"><line class="sw dashed" x1="1" y1="6" x2="29" y2="6"/></svg> compiles against / stands in for</span>
+    <span><svg viewBox="0 0 30 12"><line class="sw loop" x1="1" y1="6" x2="29" y2="6"/></svg> retry / re-evaluation cycle</span>
+    <span><svg viewBox="0 0 30 12"><line class="sw bound" x1="1" y1="6" x2="29" y2="6"/></svg> system / grouping boundary</span>
+  </div>
+
+  <!-- ============ C1 CONTEXT ============ -->
+  <section class="panel" id="panel-context" role="tabpanel" aria-labelledby="tab-context">
+    <div class="figure-head">
+      <h2>C1 — System Context</h2>
+      <p>Who sends applications into COS, and which outside parties it has to clear an application against before it can decide.</p>
+    </div>
+    <div class="diagram-scroll">
+      <svg viewBox="0 0 1000 600" role="img" aria-label="A loan origination channel sends applications to the COS Platform, which in turn calls four external bureaus: Northgate for KYC/KYB, Meridian for credit reports, Sentinel for compliance screening, and Clearbank for bank account verification.">
+        <!-- actor -->
+        <g class="node-actor">
+          <rect x="190" y="26" width="230" height="62" rx="9"/>
+        </g>
+        <text class="title" x="305" y="54" text-anchor="middle">Loan Origination Channel</text>
+        <text class="sub" x="305" y="72" text-anchor="middle">broker portal / case system (external)</text>
+
+        <!-- COS platform -->
+        <g class="node-accent">
+          <rect x="140" y="226" width="330" height="108" rx="10"/>
+        </g>
+        <text class="title" x="305" y="268" text-anchor="middle">COS Platform</text>
+        <text class="sub" x="305" y="286" text-anchor="middle">credit origination backend</text>
+        <text class="tag" x="305" y="308" text-anchor="middle">this repository</text>
+
+        <!-- external bureaus -->
+        <g class="node-ext"><rect x="30"  y="470" width="205" height="92" rx="9"/></g>
+        <g class="node-ext"><rect x="265" y="470" width="205" height="92" rx="9"/></g>
+        <g class="node-ext"><rect x="500" y="470" width="205" height="92" rx="9"/></g>
+        <g class="node-ext"><rect x="735" y="470" width="205" height="92" rx="9"/></g>
+
+        <text class="title" x="132" y="500" text-anchor="middle">Northgate</text>
+        <text class="sub" x="132" y="518" text-anchor="middle">identity &amp; business</text>
+        <text class="sub" x="132" y="532" text-anchor="middle">verification (KYC / KYB)</text>
+
+        <text class="title" x="367" y="500" text-anchor="middle">Meridian</text>
+        <text class="sub" x="367" y="518" text-anchor="middle">consumer &amp; commercial</text>
+        <text class="sub" x="367" y="532" text-anchor="middle">credit bureau</text>
+
+        <text class="title" x="602" y="500" text-anchor="middle">Sentinel</text>
+        <text class="sub" x="602" y="518" text-anchor="middle">compliance / sanctions</text>
+        <text class="sub" x="602" y="532" text-anchor="middle">&amp; PEP screening</text>
+
+        <text class="title" x="837" y="500" text-anchor="middle">Clearbank</text>
+        <text class="sub" x="837" y="518" text-anchor="middle">bank account</text>
+        <text class="sub" x="837" y="532" text-anchor="middle">verification</text>
+
+        <!-- actor <-> platform -->
+        <line class="edge" x1="282" y1="88" x2="282" y2="224" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="150" y="156" text-anchor="start">1 — POST /v1/applications/originate</text>
+        <line class="edge" x1="330" y1="224" x2="330" y2="88" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="345" y="186" text-anchor="start">4 — decision (or refer-to-manual-review)</text>
+
+        <!-- platform -> bureaus -->
+        <line class="edge" x1="220" y1="334" x2="150" y2="468" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="275" y1="334" x2="340" y2="468" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="335" y1="334" x2="580" y2="468" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="390" y1="334" x2="820" y2="468" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="305" y="412" text-anchor="middle">2 — verify / fetch / screen / check</text>
+      </svg>
+    </div>
+    <figcaption class="note">
+      <strong>Note:</strong> the request/response is synchronous end to end — COS returns a decision, or an <code>EXTERNAL_DATA_REQUIRED</code> status, in the same HTTP response. In this repository Northgate / Meridian / Sentinel / Clearbank are never called live: a local WireMock service inside the platform simulates all four so the showcase runs with no external network. See the Container view.
+    </figcaption>
+  </section>
+
+  <!-- ============ C2 CONTAINER ============ -->
+  <section class="panel" id="panel-container" role="tabpanel" aria-labelledby="tab-container" hidden>
+    <div class="figure-head">
+      <h2>C2 — Containers inside COS Platform</h2>
+      <p>Four Gradle modules, three of them running services. <code>cos-domain</code> ships inside the other two rather than running on its own.</p>
+    </div>
+    <div class="diagram-scroll">
+      <svg viewBox="0 0 1100 730" role="img" aria-label="The orchestration service receives the originate request, calls the decision service to evaluate rules, and calls bureau-mocks to gather external data; both services compile against the shared domain library; bureau-mocks simulates the real Northgate, Meridian, Sentinel and Clearbank systems.">
+        <!-- actor -->
+        <g class="node-actor"><rect x="190" y="18" width="230" height="56" rx="9"/></g>
+        <text class="title" x="305" y="42" text-anchor="middle">Loan Origination Channel</text>
+        <text class="sub" x="305" y="59" text-anchor="middle">external caller</text>
+
+        <!-- boundary -->
+        <g class="boundary"><rect x="40" y="118" width="1020" height="442" rx="12"/></g>
+        <text class="tag" x="62" y="140">COS PLATFORM — cos-platform/ (this repository)</text>
+
+        <!-- cos-orchestration -->
+        <g class="node-accent"><rect x="90" y="150" width="430" height="140" rx="10"/></g>
+        <text class="title" x="305" y="178" text-anchor="middle">cos-orchestration</text>
+        <text class="tag" x="305" y="198" text-anchor="middle">Spring Boot · :8082</text>
+        <text class="sub" x="305" y="222" text-anchor="middle">Orchestration Service — entry point.</text>
+        <text class="sub" x="305" y="236" text-anchor="middle">Validates the request, calls DRS, and</text>
+        <text class="sub" x="305" y="250" text-anchor="middle">cycles gathering bureau data (≤ 3×).</text>
+
+        <!-- cos-decision-service -->
+        <g class="node-accent"><rect x="580" y="150" width="430" height="140" rx="10"/></g>
+        <text class="title" x="795" y="178" text-anchor="middle">cos-decision-service</text>
+        <text class="tag" x="795" y="198" text-anchor="middle">Spring Boot + Drools · :8081</text>
+        <text class="sub" x="795" y="222" text-anchor="middle">Decision Rules Service (DRS) — the</text>
+        <text class="sub" x="795" y="236" text-anchor="middle">18 party &amp; application decisions</text>
+        <text class="sub" x="795" y="250" text-anchor="middle">from the Decision Workbook.</text>
+
+        <!-- cos-bureau-mocks -->
+        <g class="node"><rect x="90" y="330" width="350" height="110" rx="10"/></g>
+        <text class="title" x="265" y="358" text-anchor="middle">cos-bureau-mocks</text>
+        <text class="tag" x="265" y="378" text-anchor="middle">WireMock · :9561</text>
+        <text class="sub" x="265" y="400" text-anchor="middle">One WireMock instance standing in</text>
+        <text class="sub" x="265" y="414" text-anchor="middle">for all 5 bureau endpoints.</text>
+
+        <!-- cos-domain -->
+        <g class="node-ext"><rect x="90" y="470" width="920" height="70" rx="10"/></g>
+        <text class="title" x="550" y="496" text-anchor="middle">cos-domain</text>
+        <text class="tag" x="550" y="514" text-anchor="middle">Java library, no port — shared model (Application, Party, Person, Company, Decisions…)</text>
+
+        <!-- external group below boundary -->
+        <g class="node-ext"><rect x="190" y="630" width="720" height="68" rx="9"/></g>
+        <text class="title" x="550" y="658" text-anchor="middle">Northgate · Meridian · Sentinel · Clearbank</text>
+        <text class="sub" x="550" y="676" text-anchor="middle">real bureau &amp; verification providers — see C1 Context</text>
+
+        <!-- edges -->
+        <line class="edge" x1="305" y1="74" x2="305" y2="148" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="315" y="112">POST /v1/applications/originate</text>
+
+        <line class="edge" x1="520" y1="210" x2="580" y2="210" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="525" y="200" text-anchor="start">POST /v1/applications/evaluate</text>
+        <text class="elabel" x="525" y="236" text-anchor="start">(up to 3× while EXTERNAL_DATA_REQUIRED)</text>
+
+        <line class="edge" x1="265" y1="290" x2="265" y2="328" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="275" y="312">verify / fetch / screen / check</text>
+
+        <line class="edge-dashed" x1="480" y1="290" x2="480" y2="470" marker-end="url(#arrow-muted)"/>
+        <text class="elabel" x="488" y="400" transform="rotate(90 488 400)" text-anchor="middle">compiles against</text>
+
+        <line class="edge-dashed" x1="795" y1="290" x2="795" y2="470" marker-end="url(#arrow-muted)"/>
+        <text class="elabel" x="803" y="400" transform="rotate(90 803 400)" text-anchor="middle">compiles against</text>
+
+        <line class="edge-dashed" x1="300" y1="440" x2="440" y2="628" marker-end="url(#arrow-muted)"/>
+        <text class="elabel" x="300" y="590" text-anchor="start">simulates (local / dev / test)</text>
+      </svg>
+    </div>
+    <div class="facts">
+      <div class="card"><div class="t">cos-orchestration</div><div class="d">Only module triggered directly by an inbound request. Owns the retry/cycle loop — see C3.</div></div>
+      <div class="card"><div class="t">cos-decision-service</div><div class="d">Stateless rules engine over Drools; also exposes a test-only chaos-injection header.</div></div>
+      <div class="card"><div class="t">cos-bureau-mocks</div><div class="d">Also a direct test-only Gradle dependency of cos-orchestration's test sources, not just a runtime HTTP target.</div></div>
+      <div class="card"><div class="t">cos-domain</div><div class="d">Jackson-serializable POJOs/enums shared by every module — the only compile-time dependency both services share.</div></div>
+    </div>
+  </section>
+
+  <!-- ============ C3 ORCHESTRATION ============ -->
+  <section class="panel" id="panel-orchestration" role="tabpanel" aria-labelledby="tab-orchestration" hidden>
+    <div class="figure-head">
+      <h2>C3 — Component view: cos-orchestration</h2>
+      <p>The mechanism that matters here is the loop: while DRS keeps asking for more data, orchestration fetches it and calls DRS again — bounded, so it can't spin forever.</p>
+    </div>
+    <div class="diagram-scroll">
+      <svg viewBox="0 0 1100 740" role="img" aria-label="OrchestrationController hands the application to CreditOriginationOrchestrator, which validates it, calls DrsClient, and — while DRS reports EXTERNAL_DATA_REQUIRED — calls GatherExternalDataService to fan out to five bureau clients, then re-calls DRS, up to three cycles.">
+        <g class="node"><rect x="400" y="26" width="300" height="62" rx="9"/></g>
+        <text class="title" x="550" y="52" text-anchor="middle">OrchestrationController</text>
+        <text class="sub" x="550" y="70" text-anchor="middle">POST /v1/applications/originate</text>
+
+        <g class="node-accent"><rect x="370" y="150" width="360" height="94" rx="10"/></g>
+        <text class="title" x="550" y="178" text-anchor="middle">CreditOriginationOrchestrator</text>
+        <text class="sub" x="550" y="196" text-anchor="middle">validate → call DRS → while routing ==</text>
+        <text class="sub" x="550" y="210" text-anchor="middle">EXTERNAL_DATA_REQUIRED (≤ 3×): gather → re-call DRS</text>
+        <text class="tag" x="550" y="232" text-anchor="middle">maxExternalDataCycles = 3</text>
+
+        <g class="node"><rect x="50" y="326" width="260" height="66" rx="9"/></g>
+        <text class="title" x="180" y="354" text-anchor="middle">ValidateRequestPayloadService</text>
+        <text class="sub" x="180" y="372" text-anchor="middle">rejects malformed applications</text>
+
+        <g class="node"><rect x="760" y="326" width="280" height="66" rx="9"/></g>
+        <text class="title" x="900" y="352" text-anchor="middle">DrsClient</text>
+        <text class="sub" x="900" y="370" text-anchor="middle">RetryingCaller + RetryPolicy</text>
+
+        <g class="node-ext"><rect x="760" y="434" width="280" height="50" rx="8"/></g>
+        <text class="sub" x="900" y="464" text-anchor="middle">cos-decision-service :8081</text>
+
+        <g class="node-accent"><rect x="380" y="440" width="340" height="80" rx="10"/></g>
+        <text class="title" x="550" y="468" text-anchor="middle">GatherExternalDataService</text>
+        <text class="sub" x="550" y="486" text-anchor="middle">fan-out, concurrency ≤ 5, merges results</text>
+        <text class="sub" x="550" y="500" text-anchor="middle">back onto Application on the calling thread</text>
+
+        <g class="node"><rect x="101" y="560" width="170" height="58" rx="8"/></g>
+        <g class="node"><rect x="283" y="560" width="170" height="58" rx="8"/></g>
+        <g class="node"><rect x="465" y="560" width="170" height="58" rx="8"/></g>
+        <g class="node"><rect x="647" y="560" width="170" height="58" rx="8"/></g>
+        <g class="node"><rect x="829" y="560" width="170" height="58" rx="8"/></g>
+        <text class="sub" x="186" y="584" text-anchor="middle">NorthgateKyc</text>
+        <text class="sub" x="186" y="598" text-anchor="middle">Client</text>
+        <text class="sub" x="368" y="584" text-anchor="middle">NorthgateKyb</text>
+        <text class="sub" x="368" y="598" text-anchor="middle">Client</text>
+        <text class="sub" x="550" y="584" text-anchor="middle">MeridianBureau</text>
+        <text class="sub" x="550" y="598" text-anchor="middle">Client</text>
+        <text class="sub" x="732" y="584" text-anchor="middle">SentinelCompliance</text>
+        <text class="sub" x="732" y="598" text-anchor="middle">Client</text>
+        <text class="sub" x="914" y="584" text-anchor="middle">ClearbankVerification</text>
+        <text class="sub" x="914" y="598" text-anchor="middle">Client</text>
+
+        <g class="node-ext"><rect x="70" y="660" width="960" height="50" rx="8"/></g>
+        <text class="sub" x="550" y="690" text-anchor="middle">cos-bureau-mocks :9561</text>
+
+        <!-- edges -->
+        <line class="edge" x1="550" y1="88" x2="550" y2="148" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="558" y="122">originate(application)</text>
+
+        <line class="edge" x1="460" y1="244" x2="230" y2="324" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="245" y="288" text-anchor="start">1 · validate payload</text>
+
+        <line class="edge" x1="660" y1="244" x2="870" y2="324" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="700" y="288" text-anchor="start">2 · evaluate(application)</text>
+
+        <line class="edge" x1="550" y1="244" x2="550" y2="438" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="558" y="360" text-anchor="start">3 · gather(application)</text>
+        <text class="elabel" x="558" y="374" text-anchor="start">— only while EXTERNAL_DATA_REQUIRED</text>
+
+        <line class="edge" x1="900" y1="392" x2="900" y2="432" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="906" y="416">HTTP</text>
+
+        <line class="edge" x1="470" y1="520" x2="186" y2="558" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="500" y1="520" x2="368" y2="558" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="550" y1="520" x2="550" y2="558" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="600" y1="520" x2="732" y2="558" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="630" y1="520" x2="914" y2="558" marker-end="url(#arrow-fg)"/>
+
+        <line class="edge" x1="186" y1="618" x2="186" y2="658" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="368" y1="618" x2="368" y2="658" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="550" y1="618" x2="550" y2="658" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="732" y1="618" x2="732" y2="658" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="914" y1="618" x2="914" y2="658" marker-end="url(#arrow-fg)"/>
+
+        <!-- the cycle -->
+        <path class="edge-loop" d="M 730 480 L 1020 480 L 1020 192 L 732 192" marker-end="url(#arrow-loop)"/>
+        <text class="elabel-loop" x="930" y="470" text-anchor="middle">re-call DRS — cycle ≤ maxExternalDataCycles</text>
+      </svg>
+    </div>
+    <figcaption class="note">
+      <strong>Note:</strong> the orchestrator never sets <code>Application.status</code> for a normal decision (approve/decline/refer) — only for <code>REJECTED</code> (failed validation), <code>EXCEPTION</code> (DRS unreachable), and <code>EXCEPTION_MANUAL_REVIEW</code> (cycle limit hit). A normal decision is read off <code>Application.decisions</code> / <code>Party.decisions</code> instead.
+    </figcaption>
+  </section>
+
+  <!-- ============ C3 DECISION SERVICE ============ -->
+  <section class="panel" id="panel-decision" role="tabpanel" aria-labelledby="tab-decision" hidden>
+    <div class="figure-head">
+      <h2>C3 — Component view: cos-decision-service</h2>
+      <p>The mechanism here is the split between two decision styles — plain-Java "ruleset" evaluators that run first because nothing downstream needs them in a KieSession, and Drools "table" decisions that do.</p>
+    </div>
+    <div class="diagram-scroll">
+      <svg viewBox="0 0 1100 770" role="img" aria-label="DecisionController passes the application to DecisionRulesService, which runs PartyRuleEngine and PartyRequiredDocumentsEvaluator once per party, then runs ApplicationRuleEngine once: four plain-Java ruleset evaluators first, then one Drools KieSession for three table-style decisions. Both rule engines draw sessions from one KieContainer built at startup by DroolsConfig.">
+        <g class="node"><rect x="380" y="24" width="340" height="68" rx="9"/></g>
+        <text class="title" x="550" y="50" text-anchor="middle">DecisionController</text>
+        <text class="sub" x="550" y="68" text-anchor="middle">POST /v1/applications/evaluate · X-Chaos-Inject (test-only)</text>
+
+        <g class="node-accent"><rect x="380" y="148" width="340" height="76" rx="10"/></g>
+        <text class="title" x="550" y="174" text-anchor="middle">DecisionRulesService</text>
+        <text class="sub" x="550" y="192" text-anchor="middle">for each Party, then once for the Application —</text>
+        <text class="sub" x="550" y="206" text-anchor="middle">all 18 Decision Workbook decisions</text>
+
+        <!-- per-party column -->
+        <g class="node"><rect x="60" y="276" width="300" height="82" rx="9"/></g>
+        <text class="title" x="210" y="302" text-anchor="middle">PartyRuleEngine</text>
+        <text class="sub" x="210" y="320" text-anchor="middle">fresh KieSession per party — 9 table-style</text>
+        <text class="sub" x="210" y="334" text-anchor="middle">decisions (KYC/KYB, Bureau Score Band…)</text>
+        <text class="tag" x="210" y="350" text-anchor="middle">per Party</text>
+
+        <g class="node"><rect x="60" y="398" width="300" height="58" rx="9"/></g>
+        <text class="title" x="210" y="424" text-anchor="middle">PartyRequiredDocumentsEvaluator</text>
+        <text class="sub" x="210" y="442" text-anchor="middle">runs after PartyRuleEngine, per party</text>
+
+        <!-- application-scope column -->
+        <g class="node"><rect x="740" y="276" width="300" height="82" rx="9"/></g>
+        <text class="title" x="890" y="302" text-anchor="middle">ApplicationRuleEngine</text>
+        <text class="sub" x="890" y="320" text-anchor="middle">4 ruleset evaluators run first, then 1</text>
+        <text class="sub" x="890" y="334" text-anchor="middle">KieSession for 3 table-style decisions</text>
+        <text class="tag" x="890" y="350" text-anchor="middle">once, after every party</text>
+
+        <!-- ruleset evaluators -->
+        <g class="node"><rect x="188" y="500" width="170" height="60" rx="8"/></g>
+        <g class="node"><rect x="373" y="500" width="170" height="60" rx="8"/></g>
+        <g class="node"><rect x="558" y="500" width="170" height="60" rx="8"/></g>
+        <g class="node"><rect x="743" y="500" width="170" height="60" rx="8"/></g>
+        <text class="sub" x="273" y="524" text-anchor="middle">ExternalDataRequired</text>
+        <text class="sub" x="273" y="538" text-anchor="middle">Evaluator</text>
+        <text class="sub" x="458" y="524" text-anchor="middle">DocumentReviewStatus</text>
+        <text class="sub" x="458" y="538" text-anchor="middle">Evaluator</text>
+        <text class="sub" x="643" y="524" text-anchor="middle">RequiredDocumentsApp</text>
+        <text class="sub" x="643" y="538" text-anchor="middle">Evaluator</text>
+        <text class="sub" x="828" y="524" text-anchor="middle">NetIncome</text>
+        <text class="sub" x="828" y="538" text-anchor="middle">Evaluator</text>
+        <text class="tag" x="550" y="588" text-anchor="middle">plain Java — no KieSession</text>
+
+        <!-- drools kernel -->
+        <g class="node"><rect x="60" y="650" width="220" height="74" rx="9"/></g>
+        <text class="title" x="170" y="678" text-anchor="middle">DroolsConfig</text>
+        <text class="sub" x="170" y="696" text-anchor="middle">builds the KieContainer once,</text>
+        <text class="sub" x="170" y="710" text-anchor="middle">at startup</text>
+
+        <g class="node-accent"><rect x="380" y="650" width="340" height="74" rx="10"/></g>
+        <text class="title" x="550" y="678" text-anchor="middle">KieContainer</text>
+        <text class="sub" x="550" y="696" text-anchor="middle">every .drl / decision table under resources;</text>
+        <text class="sub" x="550" y="710" text-anchor="middle">a fresh KieSession is created per evaluation</text>
+
+        <!-- edges -->
+        <line class="edge" x1="550" y1="92" x2="550" y2="146" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="558" y="124">evaluate(application)</text>
+
+        <line class="edge" x1="430" y1="224" x2="220" y2="274" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="245" y="258" text-anchor="start">per Party</text>
+
+        <line class="edge" x1="210" y1="358" x2="210" y2="396" marker-end="url(#arrow-fg)"/>
+
+        <line class="edge" x1="670" y1="224" x2="880" y2="274" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="770" y="258" text-anchor="start">once</text>
+
+        <line class="edge" x1="273" y1="498" x2="820" y2="358" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="458" y1="498" x2="850" y2="358" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="643" y1="498" x2="880" y2="358" marker-end="url(#arrow-fg)"/>
+        <line class="edge" x1="828" y1="498" x2="920" y2="358" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="700" y="440" text-anchor="start">run first (plain Java), feed the KieSession</text>
+
+        <line class="edge" x1="210" y1="456" x2="210" y2="648" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="216" y="560">KieSession per party</text>
+
+        <line class="edge" x1="890" y1="358" x2="650" y2="648" marker-end="url(#arrow-fg)"/>
+        <text class="elabel" x="700" y="580" text-anchor="start">Affordability / Credit Eligibility / Routing</text>
+
+        <line class="edge-dashed" x1="280" y1="687" x2="378" y2="687" marker-end="url(#arrow-muted)"/>
+        <text class="elabel" x="285" y="675">builds (startup)</text>
+      </svg>
+    </div>
+    <figcaption class="note">
+      <strong>Note:</strong> each Party is evaluated in its own KieSession so facts never need a <code>partyId</code> correlation key — a session only ever holds one party. Two inputs that can't be derived inside that single-party session (cross-party representative authority, and income/repayment arithmetic) are precomputed in Java and written onto the fact before rules run.
+    </figcaption>
+  </section>
+</div>
+
+<script>
+(function(){
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('nav.tabs button'));
+  var valid = tabs.map(function(t){ return t.dataset.target; });
+
+  function show(name){
+    if (valid.indexOf(name) === -1) name = valid[0];
+    tabs.forEach(function(t){
+      var active = t.dataset.target === name;
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+      document.getElementById('panel-' + t.dataset.target).hidden = !active;
+    });
+  }
+
+  tabs.forEach(function(t){
+    t.addEventListener('click', function(){
+      location.hash = t.dataset.target;
+    });
+  });
+
+  window.addEventListener('hashchange', function(){
+    show(location.hash.replace('#',''));
+  });
+
+  show(location.hash.replace('#','') || 'context');
+})();
+</script>
+
+</body>
+</html>
