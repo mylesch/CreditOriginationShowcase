@@ -1,17 +1,20 @@
 package com.cos.decision.engine;
 
-import com.cos.domain.model.Application;
-import com.cos.domain.model.Party;
-import com.cos.domain.model.RequiredDocument;
-import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Required Documents (App) (Decision Workbook v0.2) - ruleset-style, hand-written Java. */
+import org.springframework.stereotype.Component;
+
+import com.cos.domain.model.Application;
+import com.cos.domain.model.RequiredDocument;
+
+/**
+ * Required Documents (App) (Decision Workbook v0.2) - ruleset-style,
+ * hand-written Java.
+ */
 @Component
 public class RequiredDocumentsAppEvaluator {
 
