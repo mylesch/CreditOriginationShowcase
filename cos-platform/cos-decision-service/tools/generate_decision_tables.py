@@ -494,6 +494,11 @@ def party_eligibility_exists(value):
     return f"exists Party(decisions != null, decisions.creditEligibility == DecisionStatus.{value})"
 
 
+def party_eligibility_not_exists(value):
+    # "not" alone already means non-existence in Drools - "not exists" is invalid grammar.
+    return f"not Party(decisions != null, decisions.creditEligibility == DecisionStatus.{value})"
+
+
 def party_eligibility_none_other_than(value):
     # A party with no decisions at all must disqualify "every party approved" too, not just be
     # skipped - treated as "decisions == null OR creditEligibility != value" in one expression
@@ -568,8 +573,17 @@ write_table(
     rules=[
         ["At least one party declined", party_eligibility_exists("DECLINE"), "Y", None, "DECLINE"],
         ["Affordability failed", None, "Y", affordability_status("FAIL"), "DECLINE"],
-        ["Affordability requires documents", None, "Y", affordability_status("REQUIRES_DOCUMENTS"), "REFER"],
-        ["At least one party referred", party_eligibility_exists("REFER"), "Y",
+        # Guarded against a declined party: without this, calling update($ad) above re-triggers
+        # this rule's bare `$ad : ApplicationDecisions()` pattern after "At least one party
+        # declined" fires - creating a BRAND NEW activation that the activation-group's
+        # exclusivity never sees (it only cancels activations that already existed at fire time,
+        # per the kmodule.xml / PARTY_PACKAGE comment above about ApplicationRouting), so this
+        # REFER overwrites the correct DECLINE. Confirmed by reproduction: a declined party with
+        # Affordability.REQUIRES_DOCUMENTS otherwise ends up REFER, not DECLINE.
+        ["Affordability requires documents", party_eligibility_not_exists("DECLINE"), "Y",
+         affordability_status("REQUIRES_DOCUMENTS"), "REFER"],
+        ["At least one party referred",
+         f'{party_eligibility_exists("REFER")} and {party_eligibility_not_exists("DECLINE")}', "Y",
          affordability_status_in("PASS", "REFER"), "REFER"],
         ["Every party approved, affordable", party_eligibility_none_other_than("APPROVE"), "Y",
          affordability_status("PASS"), "APPROVE"],
