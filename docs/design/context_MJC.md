@@ -1,0 +1,16 @@
+```mermaid
+C4Context
+  title System Context diagram for COS (Credit Origination Showcase)
+  Person(applicant, "Loan Applicant", "A person or company applying for a loan.")
+  System(los, "Loan Origination System", "A system for receiving loans on behalf of an applicant and processing them through COS")
+  System(cos, "COS", "Processes applications for loans")
+  System(meridian, "Meridian Bureau", "Credit Bureau")
+  System(northgate, "Northgate Identity Services", "Identity Verification")
+  System(sentinel, "Sentinel Compliance Screening", "Compliance/AML screening")
+  System(clearbank, "Clearbank Verification Service", "Bank account verification")
+  Rel(applicant, los, "Provides application details")
+  Rel(los, cos, "Submits application for processing", "HTTP")
+  Rel(cos, meridian, "Calls", "HTTP")
+  Rel(cos, northgate, "Calls", "HTTP")
+  Rel(cos, sentinel, "Calls", "HTTP")
+  Rel(cos, clearbank, "Calls", "HTTP")

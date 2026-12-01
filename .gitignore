@@ -28,3 +28,6 @@ postman/globals/
 # Python cache from the decision-table generator scripts
 __pycache__/
 *.pyc
+
+# Ignore empty Windows/WSL download-markers
+*:Zone.Identifier
